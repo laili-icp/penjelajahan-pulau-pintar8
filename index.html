@@ -302,12 +302,25 @@ function attachScanVideo(){
   if(v && state.camStream){ v.srcObject = state.camStream; }
 }
 
-/* ================= STORAGE (riwayat) ================= */
+/* ================= STORAGE (riwayat) =================
+   Catatan: window.storage hanya tersedia saat aplikasi ini dijalankan
+   di dalam Claude.ai (fitur artifact). Saat di-deploy mandiri (mis. GitHub
+   Pages), API tersebut tidak ada, sehingga kita deteksi dulu keberadaannya
+   dan gunakan localStorage sebagai cadangan supaya tidak pernah error. */
 async function saveHistoryRecord(record){
+  const key = 'riwayat:' + Date.now() + ':' + Math.random().toString(36).slice(2,7);
   try{
-    const key = 'riwayat:' + Date.now() + ':' + Math.random().toString(36).slice(2,7);
-    await window.storage.set(key, JSON.stringify(record), true);
-  }catch(e){ console.warn('storage gagal', e); }
+    if(typeof window.storage !== 'undefined' && window.storage && typeof window.storage.set === 'function'){
+      await window.storage.set(key, JSON.stringify(record), true);
+      return;
+    }
+  }catch(e){ /* lanjut ke fallback di bawah */ }
+  try{
+    const listRaw = localStorage.getItem('pulau_pintar_riwayat');
+    const list = listRaw ? JSON.parse(listRaw) : [];
+    list.push({key, ...record});
+    localStorage.setItem('pulau_pintar_riwayat', JSON.stringify(list));
+  }catch(e){ /* localStorage juga tidak tersedia (mis. mode private ekstrem) — abaikan saja */ }
 }
 
 /* ================= RENDER HELPERS ================= */
